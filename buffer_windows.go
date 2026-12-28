@@ -13,6 +13,14 @@ var (
 
 // Refresh rewrites the prompt and buffer.
 func (buf *Buffer) Refresh() error {
+	if buf.Echo && buf.Cols <= 0 {
+		return nil
+	}
+	prompt, err := buf.linePrompt()
+	if err != nil {
+		return err
+	}
+
 	csbi := new(consoleScreenBufferInfo)
 	ret, _, err := getConsoleScreenBufferInfo.Call(buf.Out.Fd(),
 		uintptr(unsafe.Pointer(csbi)))
@@ -32,11 +40,11 @@ func (buf *Buffer) Refresh() error {
 			return err
 		}
 
-		_, err = buf.Out.Write([]byte(buf.Prompt))
+		_, err = buf.Out.Write([]byte(prompt))
 		return err
 	}
 
-	prLen := len(buf.Prompt)
+	prLen := len(prompt)
 	start := 0
 	size := buf.size
 	pos := buf.pos
@@ -61,7 +69,7 @@ func (buf *Buffer) Refresh() error {
 		return err
 	}
 
-	_, err = buf.Out.Write([]byte(buf.Prompt))
+	_, err = buf.Out.Write([]byte(prompt))
 	if err != nil {
 		return err
 	}
@@ -76,6 +84,7 @@ func (buf *Buffer) Refresh() error {
 
 // ClsScreen clears the screen and refreshes.
 func (buf *Buffer) ClsScreen() error {
+	buf.promptPrinted = false
 	var written uint32
 	coords := new(coord)
 

@@ -16,6 +16,8 @@ type Buffer struct {
 	pos    int
 	size   int
 	data   []rune
+
+	promptPrinted bool
 }
 
 // NewBuffer creates a buffer writing to out if echo is true.
@@ -25,6 +27,21 @@ func NewBuffer(prompt string, out *os.File, echo bool) *Buffer {
 		Prompt: prompt,
 		Echo:   echo,
 	}
+}
+
+// linePrompt prints a long prompt once on its own line so the input
+// and cursor always have room on the editable line.
+func (buf *Buffer) linePrompt() (string, error) {
+	if !buf.Echo || len(buf.Prompt) < buf.Cols {
+		return buf.Prompt, nil
+	}
+	if !buf.promptPrinted {
+		if _, err := buf.Out.WriteString(buf.Prompt + "\r\n"); err != nil {
+			return "", err
+		}
+		buf.promptPrinted = true
+	}
+	return "", nil
 }
 
 // String returns the data as a string.
