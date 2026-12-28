@@ -1,3 +1,4 @@
+//go:build aix || linux || darwin || freebsd || openbsd || netbsd || dragonfly || solaris
 // +build aix linux darwin freebsd openbsd netbsd dragonfly solaris
 
 // Copyright 2013-2015 Bowery, Inc.
@@ -10,6 +11,14 @@ import (
 
 // Refresh rewrites the prompt and buffer.
 func (buf *Buffer) Refresh() error {
+	if buf.Echo && buf.Cols <= 0 {
+		return nil
+	}
+	prompt, err := buf.linePrompt()
+	if err != nil {
+		return err
+	}
+
 	// If we're not echoing just write prompt.
 	if !buf.Echo {
 		_, err := buf.Out.Write(mvLeftEdge)
@@ -17,7 +26,7 @@ func (buf *Buffer) Refresh() error {
 			return err
 		}
 
-		_, err = buf.Out.Write([]byte(buf.Prompt))
+		_, err = buf.Out.Write([]byte(prompt))
 		if err != nil {
 			return err
 		}
@@ -26,7 +35,7 @@ func (buf *Buffer) Refresh() error {
 		return err
 	}
 
-	prLen := len(buf.Prompt)
+	prLen := len(prompt)
 	start := 0
 	size := buf.size
 	pos := buf.pos
@@ -41,12 +50,12 @@ func (buf *Buffer) Refresh() error {
 		size--
 	}
 
-	_, err := buf.Out.Write(mvLeftEdge)
+	_, err = buf.Out.Write(mvLeftEdge)
 	if err != nil {
 		return err
 	}
 
-	_, err = buf.Out.Write([]byte(buf.Prompt))
+	_, err = buf.Out.Write([]byte(prompt))
 	if err != nil {
 		return err
 	}
@@ -61,12 +70,17 @@ func (buf *Buffer) Refresh() error {
 		return err
 	}
 
+	if pos+prLen == 0 {
+		_, err = buf.Out.Write(mvLeftEdge)
+		return err
+	}
 	_, err = buf.Out.Write([]byte(fmt.Sprintf(mvToCol, pos+prLen)))
 	return err
 }
 
 // ClsScreen clears the screen and refreshes.
 func (buf *Buffer) ClsScreen() error {
+	buf.promptPrinted = false
 	_, err := buf.Out.Write(clsScreen)
 	if err != nil {
 		return err
